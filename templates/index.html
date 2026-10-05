@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Sistema de Replay</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+    <main class="pagina">
+        <header class="cabecalho">
+            <div>
+                <p class="etiqueta">PROJETO ACADÊMICO</p>
+                <h1>Sistema de Replay</h1>
+                <p class="subtitulo">Capture os momentos importantes e assista novamente.</p>
+            </div>
+            <span class="estado"><i class="ponto {{ 'ligado' if camera_ativa else '' }}"></i>
+                {{ 'Câmera ativa' if camera_ativa else 'Câmera desconectada' }}</span>
+        </header>
+
+        {% with mensagens = get_flashed_messages(with_categories=true) %}
+            {% if mensagens %}
+                {% for categoria, mensagem in mensagens %}
+                    <div class="aviso {{ categoria }}">{{ mensagem }}</div>
+                {% endfor %}
+            {% endif %}
+        {% endwith %}
+
+        <section class="cartao camera-cartao">
+            <div class="titulo-secao"><div><p class="etiqueta">AO VIVO</p><h2>Câmera</h2></div></div>
+            {% if camera_ativa %}
+                <img class="tela-camera" src="{{ url_for('video_feed') }}" alt="Imagem ao vivo da câmera">
+            {% else %}
+                <div class="tela-vazia"><span>◉</span><p>Conecte uma câmera e reinicie o programa para ver a transmissão.</p></div>
+            {% endif %}
+            <form action="{{ url_for('salvar_replay') }}" method="post">
+                <button class="botao" type="submit">Salvar replay dos últimos 10 segundos</button>
+            </form>
+        </section>
+
+        <section class="cartao lista-cartao">
+            <div class="titulo-secao"><div><p class="etiqueta">SUA COLEÇÃO</p><h2>Replays salvos</h2></div>
+                <span class="contador">{{ replays|length }}</span></div>
+            {% if replays %}
+                <div class="lista">
+                    {% for item in replays %}
+                        <article class="replay-item">
+                            <div class="icone-video">▶</div>
+                            <div class="dados"><strong>{{ item.nome }}</strong><span>{{ item.criado_em }} · {{ item.duracao }} s</span></div>
+                            <a class="assistir" href="{{ url_for('static', filename='replays/' + item.nome) }}" target="_blank">Assistir</a>
+                        </article>
+                    {% endfor %}
+                </div>
+            {% else %}
+                <p class="sem-replays">Seus vídeos aparecerão aqui depois que salvar um replay.</p>
+            {% endif %}
+        </section>
+        <footer>Os replays são salvos na pasta <code>static/replays</code>.</footer>
+    </main>
+</body>
+</html>
