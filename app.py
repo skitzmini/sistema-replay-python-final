@@ -1,70 +1,72 @@
-import os
-import threading
-import time
+"""Ponto de entrada do Sistema de Replay.
 
-import cv2
-from flask import Flask, Response, flash, redirect, render_template, url_for
+Monta os objetos do sistema, registra as rotas e inicia o servidor Flask.
+Execute com:  python app.py
+"""
 
-from camera import Camera
-from replay import Replay
+import atexit
+import logging
+from zoneinfo import ZoneInfo
 
+from flask import Flask
 
-app = Flask(__name__)
-app.secret_key = "chave-simples-do-projeto"
-PASTA_REPLAYS = os.path.join(app.static_folder, "replays")
+from config import Config
+from sistema_replay import modelos
+from sistema_replay.buffer import BufferReplay
+from sistema_replay.camera import Camera
+from sistema_replay.contas import ServicoContas
+from sistema_replay.gravador import GravadorVideo
+from sistema_replay.repositorio import ErroBancoDados, RepositorioReplays, RepositorioUsuarios
+from sistema_replay.rotas import criar_blueprint, token_csrf
+from sistema_replay.rotas_contas import criar_blueprint_contas
+from sistema_replay.servico import ServicoReplay
 
-camera = Camera()
-replay = Replay(PASTA_REPLAYS)
-replays_salvos = []
-
-
-def capturar_para_buffer():
-    while camera.ativa:
-        frame = camera.capturar_frame()
-        if frame is not None:
-            replay.adicionar_frame(frame)
-        time.sleep(1 / camera.fps)
+log = logging.getLogger(__name__)
 
 
-@app.route("/")
-def inicio():
-    return render_template("index.html", camera_ativa=camera.ativa, replays=replays_salvos)
+def criar_app(config=None, repositorio=None, repositorio_usuarios=None):
+    """Cria a aplicação. Os repositórios podem ser substituídos nos testes."""
+    config = config or Config.do_ambiente()
 
+    app = Flask(__name__)
+    app.secret_key = config.secret_key
+    app.config["SESSION_COOKIE_SAMESITE"] = "Lax"
+    app.jinja_env.globals["csrf_token"] = token_csrf
+    app.jinja_env.globals["duracao"] = config.duracao_replay
+    app.jinja_env.globals["modo_demonstracao"] = config.modo_demonstracao
+    modelos.FUSO_EXIBICAO = ZoneInfo(config.fuso_horario) if config.fuso_horario else None
 
-@app.route("/salvar-replay", methods=["POST"])
-def salvar_replay():
-    informacoes = replay.salvar_replay()
-    if informacoes is None:
-        flash("Ainda não há frames para salvar. Confira se a câmera está funcionando.", "erro")
+    buffer = BufferReplay(config.duracao_replay)
+    camera = Camera(config.camera_indice, config.camera_largura, config.camera_altura,
+                    ao_receber_frame=buffer.adicionar)
+    repositorio = repositorio or RepositorioReplays(config.database_url)
+    servico = ServicoReplay(buffer, GravadorVideo(config.pasta_replays), repositorio)
+    servico_contas = ServicoContas(repositorio_usuarios or RepositorioUsuarios(config.database_url))
+
+    app.register_blueprint(criar_blueprint(servico, camera, somente_leitura=config.modo_demonstracao))
+    app.register_blueprint(criar_blueprint_contas(servico_contas))
+    app.extensions["sistema_replay"] = {"camera": camera, "buffer": buffer, "servico": servico,
+                                        "servico_contas": servico_contas}
+
+    if config.iniciar_camera:
+        camera.iniciar()
+        atexit.register(camera.parar)  # libera a câmera ao encerrar o programa
+
+    if repositorio.configurado:
+        try:
+            repositorio.criar_tabela()
+        except ErroBancoDados as erro:
+            log.error("Não foi possível preparar as tabelas do banco: %s", erro)
     else:
-        replays_salvos.insert(0, informacoes)
-        flash(f"{informacoes['nome']} foi salvo com sucesso!", "sucesso")
-    return redirect(url_for("inicio"))
+        log.warning("DATABASE_URL não definida: o histórico de replays ficará indisponível.")
 
-
-@app.route("/video-feed")
-def video_feed():
-    def gerar_imagens():
-        while camera.ativa:
-            frame = camera.capturar_frame()
-            if frame is not None:
-                sucesso, imagem = cv2.imencode(".jpg", frame)
-                if sucesso:
-                    yield (b"--quadro\r\nContent-Type: image/jpeg\r\n\r\n" + imagem.tobytes() + b"\r\n")
-            time.sleep(1 / camera.fps)
-
-    return Response(gerar_imagens(), mimetype="multipart/x-mixed-replace; boundary=quadro")
+    return app
 
 
 if __name__ == "__main__":
-    if camera.iniciar_camera():
-        thread_buffer = threading.Thread(target=capturar_para_buffer, daemon=True)
-        thread_buffer.start()
-        print("Câmera iniciada. Abra http://localhost:5000 no navegador.")
-    else:
-        print("Câmera não encontrada. O site abrirá, mas será preciso conectar uma câmera para gravar.")
-
-    try:
-        app.run(debug=False, use_reloader=False)
-    finally:
-        camera.parar_camera()
+    logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
+    configuracao = Config.do_ambiente()
+    aplicacao = criar_app(configuracao)
+    print(f"Sistema de Replay em http://{configuracao.host}:{configuracao.porta}  (Ctrl+C para sair)")
+    aplicacao.run(host=configuracao.host, port=configuracao.porta, threaded=True,
+                  debug=False, use_reloader=False)

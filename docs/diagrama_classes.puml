@@ -1,0 +1,228 @@
+@startuml diagrama_classes
+' Diagrama de classes do Sistema de Replay.
+' Corresponde ao código em app.py, config.py e sistema_replay/.
+' Renderizar: java -jar plantuml.jar docs/diagrama_classes.puml
+' ou cole o conteúdo em https://www.plantuml.com/plantuml
+
+skinparam classAttributeIconSize 0
+skinparam shadowing false
+skinparam packageStyle rectangle
+hide empty members
+
+class Config <<dataclass>> {
+  + database_url : str | None
+  + secret_key : str
+  + camera_indice : int = 0
+  + camera_largura : int = 640
+  + camera_altura : int = 480
+  + duracao_replay : float = 10.0
+  + pasta_replays : Path
+  + iniciar_camera : bool = True
+  + host : str = "127.0.0.1"
+  + porta : int = 5000
+  + {classifier} do_ambiente() : Config
+}
+
+package "app.py" <<módulo>> {
+  class app <<módulo>> {
+    + criar_app(config, repositorio, repositorio_usuarios) : Flask
+  }
+}
+
+package "sistema_replay" {
+
+  class rotas <<módulo>> {
+    + token_csrf() : str
+    + criar_blueprint(servico, camera) : Blueprint
+    .. rotas HTTP ..
+    GET  /   (?aba=favoritos)
+    POST /replays
+    POST /replays/<id>/favorito
+    POST /replays/<id>/excluir
+    GET  /videos/<nome>
+    GET  /video-feed
+    GET  /api/status
+  }
+
+  class Camera {
+    + {static} TEMPO_SEM_IMAGEM : float = 2.0
+    + {static} FALHAS_PARA_RECONECTAR : int = 30
+    + {static} QUALIDADE_JPEG : int = 85
+    + indice : int
+    + largura : int
+    + altura : int
+    + ao_receber_frame : Callable[[bytes, float], None]
+    + intervalo_reconexao : float
+    - _captura : cv2.VideoCapture
+    - _thread : Thread
+    - _parar : Event
+    - _trava : Lock
+    - _ultimo_jpeg : bytes
+    - _instante_ultimo_frame : float
+    - _avisou_ausencia : bool
+    + conectada : bool <<property>>
+    + iniciar() : None
+    + parar() : None
+    + obter_jpeg() : bytes | None
+    - _executar() : None
+    - _abrir() : bool
+    - _processar(frame) : None
+    - _liberar() : None
+  }
+
+  class BufferReplay {
+    + duracao : float
+    - _frames : deque[(float, bytes)]
+    - _trava : Lock
+    + adicionar(jpeg, instante) : None
+    + obter_frames(agora) : list[(float, bytes)]
+    + segundos_armazenados(agora) : float
+    + limpar() : None
+    - _descartar_antigos(agora) : None
+  }
+
+  class GravadorVideo {
+    + {static} CODECS = ("avc1", "mp4v")
+    + {static} FPS_PADRAO : float = 20.0
+    + pasta : Path
+    + {classifier} calcular_fps(frames) : float
+    + gravar(frames, nome_arquivo) : ResultadoGravacao
+    - _abrir_escritor(caminho, fps, tamanho)
+  }
+
+  class ResultadoGravacao <<dataclass>> {
+    + caminho : Path
+    + codec : str
+    + fps : float
+    + duracao : float
+    + total_frames : int
+    + largura : int
+    + altura : int
+    + tamanho_bytes : int
+  }
+
+  class Replay <<dataclass>> {
+    + id : int | None
+    + nome_arquivo : str
+    + caminho_arquivo : str
+    + criado_em : datetime
+    + duracao_segundos : float
+    + total_frames : int
+    + fps : float
+    + largura : int
+    + altura : int
+    + codec : str
+    + tamanho_bytes : int
+    + favorito : bool = False
+    + data : str <<property>>
+    + horario : str <<property>>
+    + duracao_formatada : str <<property>>
+    + tamanho_formatado : str <<property>>
+  }
+
+  class BancoPostgres {
+    + url_conexao : str | None
+    + tempo_limite : int = 5
+    + configurado : bool <<property>>
+    + criar_tabela() : None
+    - _cursor() : Cursor
+  }
+
+  class RepositorioReplays {
+    + inserir(replay) : Replay
+    + listar(limite, somente_favoritos) : list[Replay]
+    + buscar(replay_id) : Replay | None
+    + definir_favorito(replay_id, favorito) : bool
+    + excluir(replay_id) : bool
+  }
+
+  class RepositorioUsuarios {
+    + inserir(email, senha_hash) : Usuario
+    + buscar_por_email(email) : Usuario | None
+  }
+
+  class Usuario <<dataclass>> {
+    + id : int | None
+    + email : str
+    + senha_hash : str
+    + criado_em : datetime | None
+  }
+
+  class ServicoContas {
+    + repositorio : RepositorioUsuarios
+    + criar_conta(email, senha, confirmacao) : Usuario
+    + autenticar(email, senha) : Usuario
+  }
+
+  class rotas_contas <<módulo>> {
+    + criar_blueprint_contas(servico_contas) : Blueprint
+    .. rotas HTTP ..
+    GET/POST /criar-conta
+    GET/POST /entrar
+    POST /sair
+  }
+
+  class ErroConta <<exception>>
+
+  class ServicoReplay {
+    + buffer : BufferReplay
+    + gravador : GravadorVideo
+    + repositorio : RepositorioReplays
+    - _trava : Lock
+    + duracao : float <<property>>
+    + salvando : bool <<property>>
+    + segundos_disponiveis() : float
+    + salvar_ultimos_segundos() : Replay
+    + listar(somente_favoritos) : list[Replay]
+    + alternar_favorito(replay_id) : Replay
+    + excluir(replay_id) : Replay
+  }
+
+  class ErroReplay <<exception>>
+  class OperacaoEmAndamento <<exception>>
+  class ReplayNaoEncontrado <<exception>>
+  class ErroGravacao <<exception>>
+  class ErroBancoDados <<exception>>
+}
+
+database "PostgreSQL (Neon)\ntabelas replays e usuarios" as Neon
+folder "Pasta replays/\narquivos .mp4" as Pasta
+
+app ..> Config : lê
+app ..> rotas : registra
+app --> Camera : cria
+app --> ServicoReplay : cria
+
+rotas ..> ServicoReplay : usa
+rotas ..> Camera : status e transmissão
+
+Camera ..> BufferReplay : ao_receber_frame = buffer.adicionar
+
+ServicoReplay o-- BufferReplay
+ServicoReplay o-- GravadorVideo
+ServicoReplay o-- RepositorioReplays
+ServicoReplay ..> Replay : cria
+
+GravadorVideo ..> ResultadoGravacao : retorna
+GravadorVideo ..> Pasta : grava MP4
+RepositorioReplays ..> Replay : persiste / lê
+RepositorioReplays ..> Neon : SQL parametrizado
+
+RepositorioReplays --|> BancoPostgres
+RepositorioUsuarios --|> BancoPostgres
+
+app ..> rotas_contas : registra
+app --> ServicoContas : cria
+rotas_contas ..> ServicoContas : usa
+ServicoContas o-- RepositorioUsuarios
+ServicoContas ..> ErroConta : lança
+RepositorioUsuarios ..> Usuario : persiste / lê
+RepositorioUsuarios ..> Neon : SQL parametrizado
+
+OperacaoEmAndamento --|> ErroReplay
+ReplayNaoEncontrado --|> ErroReplay
+GravadorVideo ..> ErroGravacao : lança
+RepositorioReplays ..> ErroBancoDados : lança
+ServicoReplay ..> ErroReplay : lança
+
+@enduml

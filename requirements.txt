@@ -1,2 +1,12 @@
+# Aplicação
 Flask>=3.0,<4.0
-opencv-python>=4.8,<5.0
+# OpenCV: no Windows/macOS a versão completa grava em H.264 (avc1), que toca no navegador.
+# No Linux (ex.: servidores da Vercel, sem bibliotecas gráficas) instala a versão "headless".
+opencv-python>=4.10,<5.0; sys_platform != "linux"
+opencv-python-headless>=4.10,<5.0; sys_platform == "linux"
+psycopg[binary]>=3.2,<4.0
+python-dotenv>=1.0,<2.0
+tzdata>=2024.1  # base de fusos horários (FUSO_HORARIO), para sistemas que não a têm
+
+# Testes
+pytest>=8.0,<9.0

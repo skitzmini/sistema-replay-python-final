@@ -1,61 +1,167 @@
-<!DOCTYPE html>
-<html lang="pt-br">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Sistema de Replay</title>
-    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
-</head>
-<body>
-    <main class="pagina">
-        <header class="cabecalho">
-            <div>
-                <p class="etiqueta">PROJETO ACADÊMICO</p>
-                <h1>Sistema de Replay</h1>
-                <p class="subtitulo">Capture os momentos importantes e assista novamente.</p>
+{% extends "base.html" %}
+
+{% block status %}
+    <span id="status-camera" class="status {{ 'status--ok' if camera_conectada else 'status--off' }}" role="status">
+        <span class="status__ponto"></span>
+        <span id="status-camera-texto">{{ 'Câmera conectada' if camera_conectada else 'Câmera desconectada' }}</span>
+    </span>
+{% endblock %}
+
+{% block antes_mensagens %}
+    <nav class="abas" aria-label="Seções">
+        <a class="aba {{ 'aba--ativa' if aba == 'geral' }}" href="{{ url_for('replay.inicio') }}"
+           {% if aba == 'geral' %}aria-current="page"{% endif %}>
+            <svg><use href="#i-video"></use></svg><span>Geral</span>
+        </a>
+        <a class="aba {{ 'aba--ativa' if aba == 'favoritos' }}" href="{{ url_for('replay.inicio', aba='favoritos') }}"
+           {% if aba == 'favoritos' %}aria-current="page"{% endif %}>
+            <svg><use href="#i-estrela"></use></svg><span>Favoritos</span>
+        </a>
+    </nav>
+{% endblock %}
+
+{% block mensagens_extras %}
+    {% if modo_demonstracao %}
+        <div class="mensagem mensagem--aviso">
+            <svg><use href="#i-alerta"></use></svg>
+            <span><strong>Versão online de demonstração.</strong> A captura da câmera, a gravação, a reprodução, os favoritos e a exclusão funcionam apenas com o sistema rodando no computador (<code>python app.py</code>). Aqui é possível ver a interface, criar conta, entrar e consultar a lista de replays salvos no banco (somente leitura).</span>
+        </div>
+    {% endif %}
+    {% if erro_banco %}
+        <div class="mensagem mensagem--erro">
+            <svg><use href="#i-alerta"></use></svg>
+            <span><strong>Banco de dados indisponível.</strong> {{ erro_banco }}</span>
+        </div>
+    {% endif %}
+    <noscript>
+        <div class="mensagem mensagem--aviso"><svg><use href="#i-alerta"></use></svg>
+        <span>JavaScript desativado: o status da câmera só é atualizado ao recarregar a página.</span></div>
+    </noscript>
+{% endblock %}
+
+{% block conteudo %}
+    <div class="grade {{ 'grade--unica' if aba == 'favoritos' }}">
+        {% if aba == 'geral' %}
+        <section class="cartao cartao--camera" aria-labelledby="titulo-camera">
+            <div class="cartao__titulo">
+                <h2 id="titulo-camera">Câmera</h2>
+                <span id="selo-ao-vivo" class="ao-vivo" {{ '' if camera_conectada else 'hidden' }}><span></span>AO VIVO</span>
             </div>
-            <span class="estado"><i class="ponto {{ 'ligado' if camera_ativa else '' }}"></i>
-                {{ 'Câmera ativa' if camera_ativa else 'Câmera desconectada' }}</span>
-        </header>
 
-        {% with mensagens = get_flashed_messages(with_categories=true) %}
-            {% if mensagens %}
-                {% for categoria, mensagem in mensagens %}
-                    <div class="aviso {{ categoria }}">{{ mensagem }}</div>
-                {% endfor %}
-            {% endif %}
-        {% endwith %}
+            <div class="tela">
+                <img id="transmissao" class="tela__video" alt="Transmissão ao vivo da câmera"
+                     data-src="{{ url_for('replay.video_feed') }}"
+                     {% if camera_conectada %}src="{{ url_for('replay.video_feed') }}"{% else %}hidden{% endif %}>
+                <div id="tela-desconectada" class="tela__vazia" {{ 'hidden' if camera_conectada else '' }}>
+                    <svg><use href="#i-camera-off"></use></svg>
+                    <strong>Câmera desconectada</strong>
+                    <p>Conecte uma câmera ao computador. O sistema tenta reconectar automaticamente a cada poucos segundos.</p>
+                </div>
+            </div>
 
-        <section class="cartao camera-cartao">
-            <div class="titulo-secao"><div><p class="etiqueta">AO VIVO</p><h2>Câmera</h2></div></div>
-            {% if camera_ativa %}
-                <img class="tela-camera" src="{{ url_for('video_feed') }}" alt="Imagem ao vivo da câmera">
-            {% else %}
-                <div class="tela-vazia"><span>◉</span><p>Conecte uma câmera e reinicie o programa para ver a transmissão.</p></div>
-            {% endif %}
-            <form action="{{ url_for('salvar_replay') }}" method="post">
-                <button class="botao" type="submit">Salvar replay dos últimos 10 segundos</button>
+            <form id="form-salvar" class="acao" action="{{ url_for('replay.salvar') }}" method="post">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <button id="botao-salvar" class="botao botao--principal" type="submit" {{ 'disabled' if modo_demonstracao }}>
+                    <svg><use href="#i-salvar"></use></svg>
+                    <span>Salvar últimos {{ duracao|int }} segundos</span>
+                </button>
+                <div class="buffer">
+                    <div class="buffer__barra"><span id="buffer-progresso"></span></div>
+                    <span id="buffer-texto" class="buffer__texto">Buffer de {{ duracao|int }} s</span>
+                </div>
             </form>
         </section>
+        {% endif %}
 
-        <section class="cartao lista-cartao">
-            <div class="titulo-secao"><div><p class="etiqueta">SUA COLEÇÃO</p><h2>Replays salvos</h2></div>
-                <span class="contador">{{ replays|length }}</span></div>
+        <section class="cartao cartao--historico" aria-labelledby="titulo-historico">
+            <div class="cartao__titulo">
+                <h2 id="titulo-historico">{{ 'Replays favoritos' if aba == 'favoritos' else 'Replays salvos' }}</h2>
+                <span class="contador">{{ replays|length }}</span>
+            </div>
+
             {% if replays %}
-                <div class="lista">
+                <ul class="lista">
                     {% for item in replays %}
-                        <article class="replay-item">
-                            <div class="icone-video">▶</div>
-                            <div class="dados"><strong>{{ item.nome }}</strong><span>{{ item.criado_em }} · {{ item.duracao }} s</span></div>
-                            <a class="assistir" href="{{ url_for('static', filename='replays/' + item.nome) }}" target="_blank">Assistir</a>
-                        </article>
+                        <li class="replay" id="replay-{{ item.id }}">
+                            <span class="replay__icone"><svg><use href="#i-video"></use></svg></span>
+                            <div class="replay__dados">
+                                <strong title="{{ item.nome_arquivo }}">{{ item.nome_arquivo }}</strong>
+                                <span>{{ item.data }} · {{ item.horario }}</span>
+                                <span>{{ item.duracao_formatada }} · {{ item.largura }}×{{ item.altura }} · {{ item.tamanho_formatado }}</span>
+                            </div>
+                            {% if modo_demonstracao %}
+                            <div class="replay__acoes">
+                                {% if item.favorito %}
+                                    <span class="selo-favorito" title="Favorito"><svg><use href="#i-estrela"></use></svg></span>
+                                {% endif %}
+                            </div>
+                            {% else %}
+                            <div class="replay__acoes">
+                                <a class="botao botao--secundario js-reproduzir" href="{{ url_for('replay.video', nome=item.nome_arquivo) }}"
+                                   target="_blank" rel="noopener" data-titulo="{{ item.nome_arquivo }}">
+                                    <svg><use href="#i-play"></use></svg><span>Reproduzir</span>
+                                </a>
+                                <form action="{{ url_for('replay.favoritar', replay_id=item.id) }}" method="post">
+                                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                    <input type="hidden" name="aba" value="{{ aba }}">
+                                    <button class="botao botao--favorito {{ 'botao--favorito-ativo' if item.favorito }}" type="submit"
+                                            aria-pressed="{{ 'true' if item.favorito else 'false' }}"
+                                            aria-label="{{ 'Remover dos favoritos' if item.favorito else 'Adicionar aos favoritos' }}: {{ item.nome_arquivo }}"
+                                            title="{{ 'Remover dos favoritos' if item.favorito else 'Adicionar aos favoritos' }}">
+                                        <svg><use href="#i-estrela"></use></svg>
+                                    </button>
+                                </form>
+                                <form class="js-excluir" action="{{ url_for('replay.excluir', replay_id=item.id) }}" method="post" data-nome="{{ item.nome_arquivo }}">
+                                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                    <input type="hidden" name="aba" value="{{ aba }}">
+                                    <button class="botao botao--perigo-icone" type="submit" aria-label="Excluir {{ item.nome_arquivo }}" title="Excluir">
+                                        <svg><use href="#i-lixo"></use></svg>
+                                    </button>
+                                </form>
+                            </div>
+                            {% endif %}
+                        </li>
                     {% endfor %}
+                </ul>
+            {% elif not erro_banco and aba == 'favoritos' %}
+                <div class="vazio">
+                    <svg><use href="#i-estrela"></use></svg>
+                    <p>Nenhum replay favorito ainda. Na aba <strong>Geral</strong>, clique na estrela de um replay para adicioná-lo aqui.</p>
+                </div>
+            {% elif not erro_banco %}
+                <div class="vazio">
+                    <svg><use href="#i-video"></use></svg>
+                    <p>Nenhum replay salvo ainda. Clique em <strong>Salvar últimos {{ duracao|int }} segundos</strong> para criar o primeiro.</p>
                 </div>
             {% else %}
-                <p class="sem-replays">Seus vídeos aparecerão aqui depois que salvar um replay.</p>
+                <div class="vazio">
+                    <svg><use href="#i-alerta"></use></svg>
+                    <p>Não foi possível carregar o histórico. Verifique a conexão com o banco de dados.</p>
+                </div>
             {% endif %}
         </section>
-        <footer>Os replays são salvos na pasta <code>static/replays</code>.</footer>
-    </main>
-</body>
-</html>
+    </div>
+{% endblock %}
+
+{% block fim %}
+    <dialog id="player" class="dialogo dialogo--player" aria-labelledby="player-titulo">
+        <div class="dialogo__topo">
+            <h3 id="player-titulo">Replay</h3>
+            <button class="botao-fechar js-fechar" type="button" aria-label="Fechar"><svg><use href="#i-fechar"></use></svg></button>
+        </div>
+        <video id="player-video" controls playsinline preload="metadata"></video>
+    </dialog>
+
+    <dialog id="confirmacao" class="dialogo" aria-labelledby="confirmacao-titulo">
+        <h3 id="confirmacao-titulo">Excluir replay?</h3>
+        <p>O arquivo <strong id="confirmacao-nome"></strong> será apagado definitivamente.</p>
+        <div class="dialogo__acoes">
+            <button class="botao botao--secundario js-fechar" type="button">Cancelar</button>
+            <button id="confirmacao-ok" class="botao botao--principal" type="button">
+                <svg><use href="#i-lixo"></use></svg><span>Excluir</span>
+            </button>
+        </div>
+    </dialog>
+
+    <script src="{{ url_for('static', filename='app.js') }}"></script>
+{% endblock %}

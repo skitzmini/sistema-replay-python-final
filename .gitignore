@@ -1,7 +1,31 @@
+# Python
 __pycache__/
 *.py[cod]
+.pytest_cache/
+
+# Ambientes virtuais
 venv/
 .venv/
 env/
+
+# Credenciais (use .env.example como modelo)
 .env
-static/replays/*.mp4
+.env.*
+!.env.example
+
+# Vídeos gerados e arquivos temporários
+replays/
+static/replays/
+*.mp4
+*.tmp
+*.log
+
+# Ferramentas locais
+.impeccable/
+.vscode/
+.idea/
+
+# Vercel (pasta do vínculo e .env.local com token, criados pela ferramenta da Vercel)
+.vercel
+.env*
+!.env.example

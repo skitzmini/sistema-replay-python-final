@@ -1,0 +1,20 @@
+# Nunca enviar credenciais para a Vercel (as variáveis ficam no painel do projeto)
+.env
+.env.*
+!.env.example
+
+# Ambiente local, vídeos, caches e ferramentas
+.venv/
+venv/
+replays/
+*.mp4
+__pycache__/
+.pytest_cache/
+.impeccable/
+.playwright-mcp/
+.git/
+
+# Não são necessários para rodar o site
+tests/
+docs/
+*.png

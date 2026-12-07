@@ -1,0 +1,225 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<title>Diagrama de classes — Sistema de Replay</title>
+<!-- Versão visual de docs/diagrama_classes.puml. Abra no navegador ou exporte como PNG. -->
+<style>
+    body { margin: 0; background: #fff; color: #1d1f24; font: 12px/1.35 "Segoe UI", Arial, sans-serif; }
+    .folha { position: relative; width: 1500px; padding: 28px 32px 36px; }
+    h1 { margin: 0 0 4px; font-size: 20px; }
+    .sub { margin: 0 0 22px; color: #4a505b; font-size: 12px; }
+    .grade { display: grid; grid-template-columns: repeat(4, 1fr); gap: 44px 56px; align-items: start; position: relative; z-index: 1; }
+    .classe { border: 1.5px solid #2b2f36; border-radius: 4px; background: #fff; }
+    .classe header { padding: 6px 8px; background: #22252b; color: #fff; text-align: center; border-radius: 2px 2px 0 0; }
+    .classe header small { display: block; color: #c9ccd2; font-size: 11px; }
+    .classe header b { font-size: 13px; }
+    .classe.principal header { background: #c62f32; }
+    .classe.dados header { background: #4a505b; }
+    .classe.externo { border-style: dashed; }
+    .classe.externo header { background: #eef0f3; color: #1d1f24; }
+    .classe.externo header small { color: #4a505b; }
+    .classe ul { margin: 0; padding: 5px 8px; list-style: none; font-family: Consolas, "Courier New", monospace; font-size: 11px; }
+    .classe ul + ul { border-top: 1px solid #c9ccd2; }
+    .classe li { white-space: nowrap; }
+    .sec { color: #555b66; font-style: italic; }
+    .excecoes ul li { font-family: "Segoe UI", Arial, sans-serif; }
+    svg.linhas { position: absolute; inset: 0; z-index: 0; overflow: visible; }
+    .legenda { display: flex; gap: 24px; margin-top: 26px; color: #4a505b; font-size: 11px; position: relative; z-index: 1; }
+    .legenda span { display: inline-flex; align-items: center; gap: 6px; }
+</style>
+</head>
+<body>
+<div class="folha" id="folha">
+    <h1>Sistema de Replay — Diagrama de classes (UML)</h1>
+    <p class="sub">Gerado a partir do código implementado (app.py, config.py, sistema_replay/). Fonte editável: docs/diagrama_classes.puml. As ligações de app com ServicoContas e rotas_contas (cria / registra) estão no .puml e foram omitidas aqui para não cruzar o desenho.</p>
+
+    <svg class="linhas" id="linhas">
+        <defs>
+            <marker id="seta" viewBox="0 0 10 10" refX="10" refY="5" markerWidth="9" markerHeight="9" orient="auto-start-reverse">
+                <path d="M0 0 L10 5 L0 10" fill="none" stroke="#2b2f36" stroke-width="1.4"/></marker>
+            <marker id="heranca" viewBox="0 0 12 12" refX="12" refY="6" markerWidth="13" markerHeight="13" orient="auto-start-reverse">
+                <path d="M0 0 L12 6 L0 12 Z" fill="#fff" stroke="#2b2f36" stroke-width="1.2"/></marker>
+            <marker id="agregacao" viewBox="0 0 16 10" refX="16" refY="5" markerWidth="16" markerHeight="10" orient="auto-start-reverse">
+                <path d="M0 5 L8 0 L16 5 L8 10 Z" fill="#fff" stroke="#2b2f36" stroke-width="1.2"/></marker>
+        </defs>
+    </svg>
+
+    <div class="grade">
+        <!-- linha 1 -->
+        <div class="classe dados" id="Config" style="grid-column:1">
+            <header><small>«dataclass»</small><b>Config</b></header>
+            <ul><li>+ database_url : str | None</li><li>+ secret_key : str</li><li>+ camera_indice : int = 0</li><li>+ camera_largura : int = 640</li><li>+ camera_altura : int = 480</li><li>+ duracao_replay : float = 10.0</li><li>+ pasta_replays : Path</li><li>+ iniciar_camera : bool = True</li><li>+ host : str</li><li>+ porta : int = 5000</li></ul>
+            <ul><li>+ <u>do_ambiente()</u> : Config</li></ul>
+        </div>
+        <div class="classe" id="app" style="grid-column:2">
+            <header><small>«módulo»</small><b>app</b></header>
+            <ul><li>+ criar_app(config, repositorio,</li><li>            repositorio_usuarios) : Flask</li></ul>
+        </div>
+        <div class="classe" id="rotas" style="grid-column:3 / span 2; justify-self:start">
+            <header><small>«módulo»</small><b>rotas</b></header>
+            <ul><li>+ token_csrf() : str</li><li>+ criar_blueprint(servico, camera) : Blueprint</li></ul>
+            <ul><li class="sec">rotas HTTP</li><li>GET  / (?aba=favoritos)     POST /replays</li><li>POST /replays/&lt;id&gt;/favorito</li><li>POST /replays/&lt;id&gt;/excluir  GET /videos/&lt;nome&gt;</li><li>GET  /video-feed            GET /api/status</li></ul>
+        </div>
+
+        <!-- linha 2 -->
+        <div class="classe principal" id="Camera" style="grid-column:1">
+            <header><b>Camera</b></header>
+            <ul><li>+ TEMPO_SEM_IMAGEM : float = 2.0</li><li>+ FALHAS_PARA_RECONECTAR : int = 30</li><li>+ QUALIDADE_JPEG : int = 85</li><li>+ indice : int</li><li>+ largura, altura : int</li><li>+ ao_receber_frame : Callable</li><li>+ intervalo_reconexao : float</li><li>- _captura : cv2.VideoCapture</li><li>- _thread : Thread</li><li>- _parar : Event</li><li>- _trava : Lock</li><li>- _ultimo_jpeg : bytes</li><li>- _instante_ultimo_frame : float</li><li>- _avisou_ausencia : bool</li></ul>
+            <ul><li>+ conectada : bool «property»</li><li>+ iniciar()</li><li>+ parar()</li><li>+ obter_jpeg() : bytes | None</li><li>- _executar()</li><li>- _abrir() : bool</li><li>- _processar(frame)</li><li>- _liberar()</li></ul>
+        </div>
+        <div class="classe principal" id="ServicoReplay" style="grid-column:2 / span 2; justify-self:center">
+            <header><b>ServicoReplay</b></header>
+            <ul><li>+ buffer : BufferReplay</li><li>+ gravador : GravadorVideo</li><li>+ repositorio : RepositorioReplays</li><li>- _trava : Lock</li></ul>
+            <ul><li>+ duracao : float «property»</li><li>+ salvando : bool «property»</li><li>+ segundos_disponiveis() : float</li><li>+ salvar_ultimos_segundos() : Replay</li><li>+ listar(somente_favoritos) : list[Replay]</li><li>+ alternar_favorito(replay_id) : Replay</li><li>+ excluir(replay_id) : Replay</li></ul>
+        </div>
+        <div class="classe principal" id="RepositorioReplays" style="grid-column:4">
+            <header><b>RepositorioReplays</b></header>
+            <ul><li>+ inserir(replay) : Replay</li><li>+ listar(limite, somente_favoritos) : list[Replay]</li><li>+ buscar(replay_id) : Replay | None</li><li>+ definir_favorito(replay_id, favorito) : bool</li><li>+ excluir(replay_id) : bool</li></ul>
+        </div>
+
+        <!-- linha 3 -->
+        <div class="classe principal" id="BufferReplay" style="grid-column:1">
+            <header><b>BufferReplay</b></header>
+            <ul><li>+ duracao : float</li><li>- _frames : deque[(float, bytes)]</li><li>- _trava : Lock</li></ul>
+            <ul><li>+ adicionar(jpeg, instante)</li><li>+ obter_frames(agora) : list</li><li>+ segundos_armazenados(agora) : float</li><li>+ limpar()</li><li>- _descartar_antigos(agora)</li></ul>
+        </div>
+        <div class="classe principal" id="GravadorVideo" style="grid-column:2">
+            <header><b>GravadorVideo</b></header>
+            <ul><li>+ CODECS = ("avc1", "mp4v")</li><li>+ FPS_PADRAO : float = 20.0</li><li>+ pasta : Path</li></ul>
+            <ul><li>+ <u>calcular_fps(frames)</u> : float</li><li>+ gravar(frames, nome_arquivo)</li><li>     : ResultadoGravacao</li><li>- _abrir_escritor(caminho, fps, tamanho)</li></ul>
+        </div>
+        <div class="classe dados" id="ResultadoGravacao" style="grid-column:1; grid-row:4">
+            <header><small>«dataclass»</small><b>ResultadoGravacao</b></header>
+            <ul><li>+ caminho : Path</li><li>+ codec : str</li><li>+ fps : float</li><li>+ duracao : float</li><li>+ total_frames : int</li><li>+ largura, altura : int</li><li>+ tamanho_bytes : int</li></ul>
+        </div>
+        <div class="classe dados" id="Replay" style="grid-column:4">
+            <header><small>«dataclass»</small><b>Replay</b></header>
+            <ul><li>+ id : int | None</li><li>+ nome_arquivo : str</li><li>+ caminho_arquivo : str</li><li>+ criado_em : datetime</li><li>+ duracao_segundos : float</li><li>+ total_frames : int</li><li>+ fps : float</li><li>+ largura, altura : int</li><li>+ codec : str</li><li>+ tamanho_bytes : int</li><li>+ favorito : bool = False</li></ul>
+            <ul><li>+ data : str «property»</li><li>+ horario : str «property»</li><li>+ duracao_formatada : str «property»</li><li>+ tamanho_formatado : str «property»</li></ul>
+        </div>
+
+        <!-- linha 4 -->
+        <div class="classe externo" id="Pasta" style="grid-column:2; grid-row:4">
+            <header><small>«armazenamento»</small><b>Pasta replays/</b></header>
+            <ul><li>arquivos .mp4 (H.264)</li></ul>
+        </div>
+        <div class="classe excecoes" id="Excecoes" style="grid-column:3; grid-row:3; justify-self:start">
+            <header><small>«exception»</small><b>Exceções</b></header>
+            <ul><li id="ErroReplay"><b>ErroReplay</b> (servico)</li><li>  ▷ OperacaoEmAndamento</li><li>  ▷ ReplayNaoEncontrado</li><li><b>ErroGravacao</b> (gravador)</li><li><b>ErroBancoDados</b> (repositorio)</li><li><b>ErroConta</b> (contas)</li></ul>
+        </div>
+        <div class="classe principal" id="BancoPostgres" style="grid-column:3; grid-row:4">
+            <header><small>«classe base»</small><b>BancoPostgres</b></header>
+            <ul><li>+ url_conexao : str | None</li><li>+ tempo_limite : int = 5</li></ul>
+            <ul><li>+ configurado : bool «property»</li><li>+ criar_tabela()</li><li>- _cursor() : Cursor</li></ul>
+        </div>
+        <div class="classe externo" id="Neon" style="grid-column:4; grid-row:4">
+            <header><small>«banco de dados»</small><b>PostgreSQL (Neon)</b></header>
+            <ul><li>tabelas replays e usuarios</li><li>(db/schema.sql)</li></ul>
+        </div>
+
+        <!-- linha 5: contas de usuário -->
+        <div class="classe" id="rotas_contas" style="grid-column:1; grid-row:5">
+            <header><small>«módulo»</small><b>rotas_contas</b></header>
+            <ul><li>+ criar_blueprint_contas(servico_contas)</li><li>     : Blueprint</li></ul>
+            <ul><li class="sec">rotas HTTP</li><li>GET/POST /criar-conta</li><li>GET/POST /entrar</li><li>POST /sair</li></ul>
+        </div>
+        <div class="classe principal" id="ServicoContas" style="grid-column:2; grid-row:5">
+            <header><b>ServicoContas</b></header>
+            <ul><li>+ repositorio : RepositorioUsuarios</li></ul>
+            <ul><li>+ criar_conta(email, senha, confirmacao)</li><li>     : Usuario</li><li>+ autenticar(email, senha) : Usuario</li></ul>
+        </div>
+        <div class="classe principal" id="RepositorioUsuarios" style="grid-column:3; grid-row:5">
+            <header><b>RepositorioUsuarios</b></header>
+            <ul><li>+ inserir(email, senha_hash) : Usuario</li><li>+ buscar_por_email(email) : Usuario | None</li></ul>
+        </div>
+        <div class="classe dados" id="Usuario" style="grid-column:4; grid-row:5">
+            <header><small>«dataclass»</small><b>Usuario</b></header>
+            <ul><li>+ id : int | None</li><li>+ email : str</li><li>+ senha_hash : str</li><li>+ criado_em : datetime | None</li></ul>
+        </div>
+    </div>
+
+    <div class="legenda">
+        <span><svg width="44" height="12"><line x1="16" y1="6" x2="44" y2="6" stroke="#2b2f36" stroke-width="1.4"/><path d="M0 6 L8 1 L16 6 L8 11 Z" fill="#fff" stroke="#2b2f36"/></svg> agregação (possui)</span>
+        <span><svg width="44" height="12"><line x1="0" y1="6" x2="40" y2="6" stroke="#2b2f36" stroke-width="1.4" stroke-dasharray="5 4"/><path d="M34 1 L44 6 L34 11" fill="none" stroke="#2b2f36"/></svg> dependência (usa / cria)</span>
+        <span><svg width="44" height="12"><line x1="0" y1="6" x2="40" y2="6" stroke="#2b2f36" stroke-width="1.4"/><path d="M34 1 L44 6 L34 11" fill="none" stroke="#2b2f36"/></svg> associação (cria e mantém)</span>
+        <span><svg width="44" height="14"><line x1="0" y1="7" x2="32" y2="7" stroke="#2b2f36" stroke-width="1.4"/><path d="M32 1 L44 7 L32 13 Z" fill="#fff" stroke="#2b2f36"/></svg> herança (é um)</span>
+        <span>Vermelho = classes de comportamento · Cinza = dados</span>
+    </div>
+</div>
+
+<script>
+    // [origem, destino, tipo, rótulo]
+    const ligacoes = [
+        ["app", "Config", "dep", "lê"],
+        ["app", "rotas", "dep", "registra"],
+        ["app", "Camera", "assoc", "cria"],
+        ["app", "ServicoReplay", "assoc", "cria"],
+        ["rotas", "ServicoReplay", "dep", "usa"],
+        ["rotas", "Camera", "dep", "status / transmissão"],
+        ["Camera", "BufferReplay", "dep", "ao_receber_frame"],
+        ["ServicoReplay", "BufferReplay", "agreg", ""],
+        ["ServicoReplay", "GravadorVideo", "agreg", ""],
+        ["ServicoReplay", "RepositorioReplays", "agreg", ""],
+        ["ServicoReplay", "Replay", "dep", "cria"],
+        ["GravadorVideo", "ResultadoGravacao", "dep", "retorna"],
+        ["GravadorVideo", "Pasta", "dep", "grava MP4"],
+        ["RepositorioReplays", "Replay", "dep", "persiste / lê"],
+        ["RepositorioReplays", "Neon", "dep", "SQL parametrizado"],
+        ["ServicoReplay", "Excecoes", "dep", "lança"],
+        ["RepositorioReplays", "BancoPostgres", "heranca", ""],
+        ["RepositorioUsuarios", "BancoPostgres", "heranca", ""],
+        ["rotas_contas", "ServicoContas", "dep", "usa"],
+        ["ServicoContas", "RepositorioUsuarios", "agreg", ""],
+        ["RepositorioUsuarios", "Usuario", "dep", "persiste / lê"],
+        ["RepositorioUsuarios", "Neon", "dep", "SQL"],
+    ];
+
+    const folha = document.getElementById("folha");
+    const svg = document.getElementById("linhas");
+    const base = folha.getBoundingClientRect();
+    svg.setAttribute("width", base.width);
+    svg.setAttribute("height", base.height);
+
+    function caixa(id) {
+        const r = document.getElementById(id).getBoundingClientRect();
+        return { x: r.left - base.left, y: r.top - base.top, w: r.width, h: r.height,
+                 cx: r.left - base.left + r.width / 2, cy: r.top - base.top + r.height / 2 };
+    }
+
+    // Ponto onde a reta entre os centros cruza a borda do retângulo.
+    function borda(c, alvo) {
+        const dx = alvo.cx - c.cx, dy = alvo.cy - c.cy;
+        const escala = Math.min(Math.abs((c.w / 2) / (dx || 1e-9)), Math.abs((c.h / 2) / (dy || 1e-9)));
+        return { x: c.cx + dx * escala, y: c.cy + dy * escala };
+    }
+
+    for (const [de, para, tipo, rotulo] of ligacoes) {
+        const a = caixa(de), b = caixa(para);
+        const p1 = borda(a, b), p2 = borda(b, a);
+        const linha = document.createElementNS("http://www.w3.org/2000/svg", "line");
+        Object.entries({ x1: p1.x, y1: p1.y, x2: p2.x, y2: p2.y, stroke: "#2b2f36", "stroke-width": 1.4 })
+            .forEach(([k, v]) => linha.setAttribute(k, v));
+        if (tipo === "dep") linha.setAttribute("stroke-dasharray", "6 4");
+        if (tipo === "agreg") linha.setAttribute("marker-start", "url(#agregacao)");
+        else if (tipo === "heranca") linha.setAttribute("marker-end", "url(#heranca)");
+        else linha.setAttribute("marker-end", "url(#seta)");
+        svg.appendChild(linha);
+
+        if (rotulo) {
+            const t = document.createElementNS("http://www.w3.org/2000/svg", "text");
+            t.setAttribute("x", (p1.x + p2.x) / 2);
+            t.setAttribute("y", (p1.y + p2.y) / 2 - 4);
+            t.setAttribute("text-anchor", "middle");
+            t.setAttribute("font-size", "11");
+            t.setAttribute("fill", "#4a505b");
+            t.setAttribute("paint-order", "stroke");
+            t.setAttribute("stroke", "#fff");
+            t.setAttribute("stroke-width", "4");
+            t.textContent = rotulo;
+            svg.appendChild(t);
+        }
+    }
+</script>
+</body>
+</html>

@@ -1,0 +1,8 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "functions": {
+    "api/index.py": {
+      "includeFiles": "{app.py,config.py,sistema_replay/**,templates/**,static/**,db/**}"
+    }
+  }
+}

@@ -1,0 +1,53 @@
+{% extends "base.html" %}
+
+{% block titulo %}{{ 'Criar conta' if modo == 'criar' else 'Entrar' }} · Sistema de Replay{% endblock %}
+
+{% block conteudo %}
+    <section class="cartao cartao--conta" aria-labelledby="titulo-conta">
+        <nav class="abas abas--conta" aria-label="Conta">
+            <a class="aba {{ 'aba--ativa' if modo == 'entrar' }}" href="{{ url_for('contas.entrar') }}"
+               {% if modo == 'entrar' %}aria-current="page"{% endif %}>Entrar</a>
+            <a class="aba {{ 'aba--ativa' if modo == 'criar' }}" href="{{ url_for('contas.criar_conta') }}"
+               {% if modo == 'criar' %}aria-current="page"{% endif %}>Criar conta</a>
+        </nav>
+
+        <h2 id="titulo-conta">{{ 'Criar conta' if modo == 'criar' else 'Entrar na sua conta' }}</h2>
+
+        <form class="formulario" method="post"
+              action="{{ url_for('contas.criar_conta') if modo == 'criar' else url_for('contas.entrar') }}">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+            <label class="campo">
+                <span>E-mail</span>
+                <input type="email" name="email" value="{{ email }}" required maxlength="254"
+                       autocomplete="email" autofocus placeholder="voce@exemplo.com">
+            </label>
+
+            <label class="campo">
+                <span>Senha</span>
+                <input type="password" name="senha" required maxlength="128"
+                       {% if modo == 'criar' %}minlength="6" autocomplete="new-password"{% else %}autocomplete="current-password"{% endif %}>
+                {% if modo == 'criar' %}<small>Pelo menos 6 caracteres.</small>{% endif %}
+            </label>
+
+            {% if modo == 'criar' %}
+                <label class="campo">
+                    <span>Confirmação de senha</span>
+                    <input type="password" name="confirmacao" required minlength="6" maxlength="128" autocomplete="new-password">
+                </label>
+            {% endif %}
+
+            <button class="botao botao--principal" type="submit">
+                {{ 'Criar conta' if modo == 'criar' else 'Entrar' }}
+            </button>
+        </form>
+
+        <p class="conta__rodape">
+            {% if modo == 'criar' %}
+                Já tem uma conta? <a href="{{ url_for('contas.entrar') }}">Entrar</a>
+            {% else %}
+                Ainda não tem conta? <a href="{{ url_for('contas.criar_conta') }}">Criar conta</a>
+            {% endif %}
+        </p>
+    </section>
+{% endblock %}
