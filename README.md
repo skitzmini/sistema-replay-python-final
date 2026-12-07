@@ -108,7 +108,7 @@ Decisões técnicas importantes:
 ## 8. Estrutura de pastas
 
 ```
-sistema-replay-python/
+sistema-replay-python-final/
 ├── app.py                    # ponto de entrada (python app.py)
 ├── config.py                 # configurações via variáveis de ambiente
 ├── requirements.txt
@@ -235,8 +235,8 @@ O arquivo `.env` está no `.gitignore` e **nunca** deve ser enviado ao GitHub.
 3. Baixe o projeto:
 
    ```bash
-   git clone https://github.com/skitzmini/sistema-replay-python.git
-   cd sistema-replay-python
+   git clone https://github.com/skitzmini/sistema-replay-python-final.git
+   cd sistema-replay-python-final
    ```
 
 ## 13. Configuração do ambiente virtual

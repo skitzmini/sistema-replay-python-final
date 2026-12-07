@@ -3,7 +3,7 @@
 **Disciplina:** Programação Orientada a Objetos
 **Professor:** Wesin Alves
 **Aluno:** Enrico Cesar Dantas (trabalho individual)
-**Repositório:** <https://github.com/skitzmini/sistema-replay-python>
+**Repositório:** <https://github.com/skitzmini/sistema-replay-python-final> · **Versão online:** <https://sistema-replay.vercel.app>
 **Data:** dezembro de 2026
 
 ---
